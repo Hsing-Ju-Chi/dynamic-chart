@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__PAGE_TITLE__</title>
+<style>
+:root{--bg:#f2f2f0;--card:#fff;--ink:#111;--mute:#5f5f5f;--line:#e2e2de;--hi:#ffd400}
+*{box-sizing:border-box}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:16px/1.75 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+main{max-width:1000px;margin:0 auto;padding:22px 16px 64px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:0 0 12px}
+.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--ink);font:600 14px/1 inherit;font-family:inherit;padding:9px 14px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.btn{border:1.5px solid var(--ink);background:transparent;color:var(--ink);border-radius:999px;font:600 14px/1 inherit;font-family:inherit;padding:9px 14px;cursor:pointer}
+.btn:hover,.seg button:hover{background:#ffd40055}
+.seg button[aria-pressed="true"]:hover{background:var(--ink)}
+.stage{position:relative;background:#f4f4f2;border-radius:16px;overflow:hidden;margin:0 auto;box-shadow:0 0 0 1px #0002,0 10px 30px #0001}
+.stage svg{display:block;width:100%;height:auto}
+.stage.r916{max-width:400px}.stage.r11{max-width:600px}
+.stage:fullscreen{display:flex;align-items:center;justify-content:center;border-radius:0;max-width:none;background:#f4f4f2}
+.stage:fullscreen svg{width:auto;height:auto;max-width:100vw;max-height:100vh}
+section{background:var(--card);border-radius:16px;padding:18px 20px;margin:16px 0}
+h2{font-size:18px;margin:0 0 6px}
+ul{margin:4px 0;padding-left:20px}li{margin:4px 0}
+.src li{word-break:break-all}
+.mute{color:var(--mute);font-size:14px}
+a{color:inherit}
+details summary{cursor:pointer;font-weight:700}
+.tbl{overflow-x:auto;margin-top:8px}
+table{border-collapse:collapse;font-size:14px;min-width:300px}
+th,td{border-bottom:1px solid var(--line);padding:5px 10px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:600}
+.foot{text-align:center;color:var(--mute);font-size:13px;margin-top:24px}
+.mini{display:none}
+/* 嵌在別的網頁裡（網址加 ?embed=1）：只留圖，比例跟著框的形狀走 */
+body.embed main{padding:0;max-width:none}
+body.embed .bar,body.embed #info,body.embed .foot{display:none}
+body.embed .stage{max-width:none;width:100vw;height:100vh;border-radius:0;box-shadow:none;cursor:pointer}
+body.embed .stage svg{width:100%;height:100%}
+body.embed .mini{display:block;position:fixed;right:10px;bottom:10px;border:1.5px solid #111;background:#fff;color:#111;border-radius:999px;font:600 13px/1 inherit;font-family:inherit;padding:7px 12px;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<div class="bar">
+  <div class="seg" role="group" aria-label="畫面比例">
+    <button data-r="16:9">16:9 簡報</button><button data-r="9:16">9:16 直式</button><button data-r="1:1">1:1 方形</button>
+  </div>
+  <button class="btn" id="replay">重播</button>
+  <button class="btn" id="full">全螢幕播放</button>
+  <button class="btn" id="png">下載圖片</button>
+</div>
+<div class="stage" id="stage"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<button class="mini" id="mini">重播</button>
+<div id="info"></div>
+<p class="foot" id="foot"></p>
+</main>
+<script>
+const SPEC = /*__SPEC__*/null;
+const NS = 'http://www.w3.org/2000/svg';
+const FONT = '-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+const HI = '#ffd400';
+const HALO = {stroke: '#f4f4f2', 'stroke-width': 6, 'paint-order': 'stroke', 'stroke-linejoin': 'round'};
+const withHalo = a => Object.assign({}, HALO, a);
+const PALETTE = ['#111111', '#8f8f8f', '#2f6db5', '#c23b2e', '#3a8a4e'];
+const RATIOS = {
+  '16:9': {W: 1920, H: 1080, side: 96, top: 72, bottom: 40, t: 64, s: 30, ax: 28, nt: 44, ns: 26, hv: 42, hd: 26, ft: 24, ec: 34, lw: 6, maxX: 10},
+  '9:16': {W: 1080, H: 1920, side: 72, top: 230, bottom: 300, t: 64, s: 30, ax: 30, nt: 48, ns: 28, hv: 46, hd: 28, ft: 26, ec: 40, lw: 6, maxX: 6},
+  '1:1':  {W: 1080, H: 1080, side: 64, top: 60, bottom: 36, t: 54, s: 28, ax: 26, nt: 40, ns: 24, hv: 38, hd: 24, ft: 22, ec: 32, lw: 5, maxX: 7},
+};
+const svg = document.getElementById('svg');
+const stage = document.getElementById('stage');
+const ctx = document.createElement('canvas').getContext('2d');
+const el = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+const txt = (s, a, p) => { const e = el('text', a, p); e.textContent = s; return e; };
+const measure = (s, size, weight) => { ctx.font = `${weight || 400} ${size}px ${FONT}`; return ctx.measureText(s).width; };
+const n = SPEC.x.length;
+const dec = SPEC.decimals;
+const fmt = (v, d = dec) => (v == null ? '' : Number(v).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d}));
+const tickFmt = v => Number(v).toLocaleString('en-US', {maximumFractionDigits: SPEC.y.tick_decimals});
+
+// ---- 文字斷行（中文逐字、英數字連在一起、標點不放行首） ----
+function tokens(str) {
+  const out = []; const re = /[A-Za-z0-9.,%+\-\/:×$#@&_~'’]+|\s+|./gsu; let m;
+  while ((m = re.exec(str))) out.push({s: m[0], i: m.index});
+  return out;
+}
+const NOHEAD = '，。、；：！？）」』》〉,.;:!?)%';
+function wrap(str, size, weight, maxW) {
+  const lines = [];
+  str.split('\n').forEach((para, pi) => {
+    const base = str.split('\n').slice(0, pi).reduce((a, b) => a + b.length + 1, 0);
+    let cur = '', start = base, curStart = base, w = 0;
+    tokens(para).forEach(tk => {
+      const tw = measure(tk.s, size, weight);
+      if (cur && w + tw > maxW && !NOHEAD.includes(tk.s[0]) && !/^\s+$/.test(tk.s)) {
+        lines.push({s: cur.replace(/\s+$/, ''), i: curStart}); cur = ''; w = 0; curStart = base + tk.i;
+        if (/^\s+$/.test(tk.s)) { curStart += tk.s.length; return; }
+      }
+      cur += tk.s; w += tw;
+    });
+    lines.push({s: cur.replace(/\s+$/, ''), i: curStart});
+  });
+  return lines;
+}
+// 標題黃色螢光筆：標出 highlight 字串所在的字元
+const hiMask = (() => {
+  const m = new Array(SPEC.title.length).fill(false);
+  (SPEC.highlight || []).forEach(h => { let p = SPEC.title.indexOf(h); while (h && p >= 0) { for (let k = p; k < p + h.length; k++) m[k] = true; p = SPEC.title.indexOf(h, p + h.length); } });
+  return m;
+})();
+
+function autoXTicks(maxT) {
+  if (SPEC.xticks) return SPEC.xticks;
+  const ys = SPEC.x.map(s => (/^(\d{4})/.exec(s) || [])[1]);
+  if (n > 12 && ys.every(Boolean) && new Set(ys).size >= 3) {
+    let idx = []; for (let i = 0; i < n; i++) if (i === 0 || ys[i] !== ys[i - 1]) idx.push(i);
+    if (idx.length > 1 && idx[1] - idx[0] < (idx[2] - idx[1]) * 0.5) idx = idx.slice(1); // 第一年資料太少就不標
+    const k = Math.ceil(idx.length / maxT);
+    return idx.filter((_, j) => j % k === 0).map(i => ({i, label: ys[i]}));
+  }
+  const longest = Math.max(...SPEC.x.map(s => s.length));
+  if (n <= maxT + 2 && longest <= 5) return SPEC.x.map((label, i) => ({i, label}));
+  const m = Math.min(n, maxT - 1), set = new Set();
+  for (let j = 0; j < m; j++) set.add(Math.round(j * (n - 1) / (m - 1)));
+  return [...set].map(i => ({i, label: SPEC.x[i]}));
+}
+
+const EMBED = /[?&]embed\b/.test(location.search);
+const fitRatio = () => { const a = innerWidth / Math.max(innerHeight, 1); return a > 1.3 ? '16:9' : a < 0.8 ? '9:16' : '1:1'; };
+if (EMBED) { document.body.classList.add('embed'); document.documentElement.style.background = '#f4f4f2'; }
+const QS = new URLSearchParams(location.search);
+// 檢查用：網址加 ?end=1 直接顯示畫完的樣子；加 &ratio=9:16 或 1:1 指定比例
+const SHOW_END = QS.has('end');
+let ratio = EMBED ? fitRatio() : (Object.keys(RATIOS).includes(QS.get('ratio')) ? QS.get('ratio') : SPEC.ratio), raf = 0, P = null;
+
+function build() {
+  cancelAnimationFrame(raf);
+  const R = RATIOS[ratio]; const {W, H} = R;
+  stage.className = 'stage ' + ({'16:9': 'r169', '9:16': 'r916', '1:1': 'r11'})[ratio];
+  svg.innerHTML = ''; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
+  svg.setAttribute('font-family', FONT);
+  el('rect', {x: 0, y: 0, width: W, height: H, fill: '#f4f4f2'}, svg);
+  const maxW = W - R.side * 2;
+  let y = R.top;
+  // 標題
+  const gTitle = el('g', {}, svg);
+  wrap(SPEC.title, R.t, 800, maxW).forEach(L => {
+    y += R.t * 1.05;
+    let x = R.side, run = '', runHi = null, runX = x;
+    const flush = () => { if (!run) return; const w = measure(run, R.t, 800);
+      if (runHi) el('rect', {x: runX - 2, y: y - R.t * 0.38, width: w + 4, height: R.t * 0.5, fill: HI}, gTitle);
+      runX += w; run = ''; };
+    for (let k = 0; k < L.s.length; k++) { const h = hiMask[L.i + k] || false; if (h !== runHi) { flush(); runHi = h; } run += L.s[k]; }
+    flush();
+    txt(L.s, {x, y, 'font-size': R.t, 'font-weight': 800, fill: '#111'}, gTitle);
+    y += R.t * 0.3;
+  });
+  if (SPEC.subtitle) wrap(SPEC.subtitle, R.s, 400, maxW).forEach(L => { y += R.s * 1.45; txt(L.s, {x: R.side, y, 'font-size': R.s, fill: '#555'}, svg); });
+  // 圖例（兩條線以上）
+  if (SPEC.series.length > 1) {
+    y += R.s * 1.6; let lx = R.side;
+    SPEC.series.forEach((s, j) => { const c = s.color || PALETTE[j % PALETTE.length];
+      el('line', {x1: lx, x2: lx + 44, y1: y - R.s * 0.35, y2: y - R.s * 0.35, stroke: c, 'stroke-width': R.lw, 'stroke-linecap': 'round'}, svg);
+      txt(s.name, {x: lx + 56, y, 'font-size': R.s, 'font-weight': 700, fill: '#333'}, svg);
+      lx += 56 + measure(s.name, R.s, 700) + 40; });
+  }
+  // 頁尾：資料來源＋下載時間（截圖、錄影都帶著走）
+  const footLines = wrap(SPEC.footer, R.ft, 400, maxW);
+  let fy = H - R.bottom - (footLines.length - 1) * R.ft * 1.4;
+  footLines.forEach(L => { txt(L.s, {x: R.side, y: fy, 'font-size': R.ft, fill: '#666'}, svg); fy += R.ft * 1.4; });
+  const footTop = H - R.bottom - footLines.length * R.ft * 1.4;
+  // 結尾小結（畫完才出現）
+  const gEnd = el('g', {opacity: 0}, svg);
+  let ecH = 0;
+  if (SPEC.endcap) {
+    const ls = wrap(SPEC.endcap, R.ec, 700, maxW);
+    ecH = ls.length * R.ec * 1.4 + R.ec * 0.6;
+    let ey = footTop - ecH + R.ec * 1.1;
+    ls.forEach(L => { txt(L.s, {x: R.side, y: ey, 'font-size': R.ec, 'font-weight': 700, fill: '#111'}, gEnd); ey += R.ec * 1.4; });
+  }
+  // 繪圖區
+  const yLo = SPEC.y.min, yHi = SPEC.y.max, ticks = SPEC.y.ticks;
+  const tickW = Math.max(...ticks.map(v => measure(tickFmt(v), R.ax, 400)));
+  // 線尾數值放在圖的右邊（預留寬度），不會壓到線
+  const lastIdx = s => { for (let i = n - 1; i >= 0; i--) if (s.values[i] != null) return i; return 0; };
+  const endText = s => (SPEC.series.length > 1 ? s.name + ' ' : '') + fmt(s.values[lastIdx(s)]) + (SPEC.head_suffix || '');
+  const endW = Math.max(...SPEC.series.map(s => measure(endText(s), R.ax * 1.15, 800))) + R.lw * 2.6 + 18;
+  const X0 = R.side + tickW + 22, X1 = W - R.side - endW;
+  const Y1 = y + (SPEC.unit ? R.ax * 2.2 : R.ax) + R.hv * 2.6;
+  const Y0 = footTop - ecH - R.ax * 2.6;
+  const X = i => X0 + (X1 - X0) * i / (n - 1);
+  const Y = v => Y0 - (Y0 - Y1) * (v - yLo) / (yHi - yLo);
+  ticks.forEach(v => { el('line', {x1: X0, x2: X1, y1: Y(v), y2: Y(v), stroke: '#0000001a', 'stroke-width': 2}, svg);
+    txt(tickFmt(v), {x: X0 - 14, y: Y(v) + R.ax * 0.35, 'text-anchor': 'end', 'font-size': R.ax, fill: '#777'}, svg); });
+  if (SPEC.unit) txt(SPEC.unit, {x: R.side, y: Y1 - R.hv * 2.2, 'font-size': R.ax, fill: '#777'}, svg);
+  autoXTicks(R.maxX).forEach(t => {
+    txt(t.label, {x: X(t.i), y: Y0 + R.ax * 1.7, 'text-anchor': t.i === 0 && X(t.i) - measure(t.label, R.ax) / 2 < R.side ? 'start' : (t.i === n - 1 ? 'end' : 'middle'), 'font-size': R.ax, fill: '#777'}, svg);
+    el('line', {x1: X(t.i), x2: X(t.i), y1: Y0, y2: Y0 + 12, stroke: '#0004', 'stroke-width': 2}, svg); });
+  if (yLo < 0 && yHi > 0) el('line', {x1: X0, x2: X1, y1: Y(0), y2: Y(0), stroke: '#111', 'stroke-width': 2}, svg);
+  el('line', {x1: X0, x2: X1, y1: Y0, y2: Y0, stroke: '#111', 'stroke-width': 3}, svg);
+
+  const colors = SPEC.series.map((s, j) => s.color || PALETTE[j % PALETTE.length]);
+  const paths = SPEC.series.map((s, j) => el('path', {fill: 'none', stroke: colors[j], 'stroke-width': s.width || (j ? R.lw : R.lw + 1), 'stroke-linejoin': 'round', 'stroke-linecap': 'round'}, svg));
+  const marks = [];
+  (SPEC.dots || []).forEach(d => { const v = SPEC.series[d.series].values[d.i];
+    marks.push({i: d.i, e: el('circle', {cx: X(d.i), cy: Y(v), r: d.r || R.lw * 1.8, fill: d.color || HI, stroke: '#111', 'stroke-width': 3, opacity: 0}, svg)}); });
+  (SPEC.notes || []).forEach(nt => {
+    const g = el('g', {opacity: 0}, svg), x = X(nt.i), yy = Y(SPEC.series[nt.series].values[nt.i]);
+    const half = Math.max(measure(nt.label, R.nt, 800), measure(nt.sub || '', R.ns)) / 2 + 8;
+    if (nt.pos === 'side') { const left = x < (X0 + X1) / 2, ax = left ? x + 26 : x - 26, anc = left ? 'start' : 'end';
+      txt(nt.label, withHalo({x: ax, y: yy + R.nt * 0.35, 'text-anchor': anc, 'font-size': R.nt, 'font-weight': 800, fill: '#111'}), g);
+      if (nt.sub) txt(nt.sub, withHalo({x: ax, y: yy - R.nt * 0.75, 'text-anchor': anc, 'font-size': R.ns, fill: '#555'}), g); }
+    else { const below = nt.pos === 'below', ax = Math.min(Math.max(x, X0 + half), X1 - half), ty = below ? yy + R.nt * 1.4 : yy - R.nt * 0.75;
+      txt(nt.label, withHalo({x: ax, y: ty, 'text-anchor': 'middle', 'font-size': R.nt, 'font-weight': 800, fill: '#111'}), g);
+      if (nt.sub) txt(nt.sub, withHalo({x: ax, y: below ? ty + R.ns * 1.4 : ty - R.nt * 1.05, 'text-anchor': 'middle', 'font-size': R.ns, fill: '#555'}), g); }
+    marks.push({i: nt.i, e: g});
+  });
+  // 線尾標籤（畫完才出現）：最後一點的數值；兩條線以上加上名稱
+  const ends = SPEC.series.map((s, j) => { const li = lastIdx(s);
+    return {x: X(li) + R.lw * 2.6 + 12, y: Y(s.values[li]) + R.ax * 0.4, t: endText(s), c: colors[j]}; });
+  ends.sort((a, b) => a.y - b.y).forEach((o, k, arr) => { if (k && o.y - arr[k - 1].y < R.ax * 1.5) o.y = arr[k - 1].y + R.ax * 1.5; });
+  const gEnds = el('g', {opacity: 0}, svg);
+  ends.forEach(o => txt(o.t, withHalo({x: o.x, y: o.y, 'text-anchor': 'start', 'font-size': R.ax * 1.15, 'font-weight': 800, fill: o.c}), gEnds));
+  const heads = SPEC.series.map(() => el('circle', {r: R.lw * 2.6, fill: HI, stroke: '#111', 'stroke-width': 5, opacity: 0}, svg));
+  const hv = el('text', withHalo({'font-size': R.hv, 'font-weight': 800, fill: '#111', 'text-anchor': 'middle', opacity: 0}), svg);
+  const hd = el('text', withHalo({'font-size': R.hd, fill: '#555', 'text-anchor': 'middle', opacity: 0}), svg);
+
+  function pathTo(vals, k) {
+    const m = Math.floor(k), f = k - m; let s = '', pen = false, hx = null, hy = null, hm = 0;
+    for (let i = 0; i <= m; i++) {
+      const v = vals[i]; if (v == null) { pen = false; continue; }
+      if (!pen) { s += `M${X(i)},${Y(v)}`; pen = true; }
+      else if (SPEC.step) s += `H${X(i)}V${Y(v)}`; else s += `L${X(i)},${Y(v)}`;
+      hx = X(i); hy = Y(v); hm = i;
+    }
+    if (m < n - 1 && f > 0 && vals[m] != null && vals[m + 1] != null) {
+      hx = X(m) + (X(m + 1) - X(m)) * f;
+      if (SPEC.step) s += `H${hx}`; else { hy = Y(vals[m]) + (Y(vals[m + 1]) - Y(vals[m])) * f; s += `L${hx},${hy}`; }
+    }
+    return {s, hx, hy, m: hm};
+  }
+  function render(k) {
+    let first = null;
+    SPEC.series.forEach((s, j) => { const r = pathTo(s.values, k); paths[j].setAttribute('d', r.s);
+      if (r.hx != null) { heads[j].setAttribute('cx', r.hx); heads[j].setAttribute('cy', r.hy); }
+      if (j === 0) first = r; });
+    if (first && first.hx != null) { const lx = Math.min(Math.max(first.hx, X0 + 100), X1 - 100);
+      hv.setAttribute('x', lx); hv.setAttribute('y', first.hy - R.hv * 0.95); hd.setAttribute('x', lx); hd.setAttribute('y', first.hy - R.hv * 2.05);
+      hv.textContent = fmt(SPEC.series[0].values[first.m]) + (SPEC.head_suffix || ''); hd.textContent = SPEC.x[first.m]; }
+    marks.forEach(o => o.e.setAttribute('opacity', o.i <= k + 1e-6 ? 1 : 0));
+  }
+  function finish() { cancelAnimationFrame(raf); render(n - 1); hv.setAttribute('opacity', 0); hd.setAttribute('opacity', 0); gEnds.setAttribute('opacity', 1); gEnd.setAttribute('opacity', 1); }
+  function play() {
+    cancelAnimationFrame(raf); gEnd.setAttribute('opacity', 0); gEnds.setAttribute('opacity', 0); render(0);
+    heads.forEach(e => e.setAttribute('opacity', 1)); [hv, hd].forEach(e => e.setAttribute('opacity', 1));
+    const t0 = performance.now() + 500, dur = SPEC.duration * 1000;
+    const step = now => { const t = Math.min(Math.max((now - t0) / dur, 0), 1); render(t * (n - 1));
+      if (t < 1) raf = requestAnimationFrame(step); else finish(); };
+    raf = requestAnimationFrame(step);
+  }
+  P = {play, finish};
+}
+
+// ---- 下方說明：重點數字、怎麼算、要注意、資料來源、原始數字 ----
+function info() {
+  const box = document.getElementById('info');
+  const sec = (title, node) => { const s = document.createElement('section'); const h = document.createElement('h2'); h.textContent = title; s.append(h, node); box.appendChild(s); return s; };
+  const list = (arr, cls) => { const u = document.createElement('ul'); if (cls) u.className = cls; arr.forEach(x => { const li = document.createElement('li'); li.textContent = x; u.appendChild(li); }); return u; };
+  if (SPEC.facts && SPEC.facts.length) sec('重點數字', list(SPEC.facts));
+  if (SPEC.method && SPEC.method.length) sec('怎麼算的', list(SPEC.method));
+  if (SPEC.caveats && SPEC.caveats.length) sec('解讀時要注意', list(SPEC.caveats));
+  const u = document.createElement('ul'); u.className = 'src';
+  SPEC.sources.forEach(s => { const li = document.createElement('li'); const a = document.createElement('a');
+    a.href = s.url; a.textContent = s.name; a.target = '_blank'; a.rel = 'noopener';
+    li.append(a, document.createTextNode(`｜下載時間 ${s.downloaded}` + (s.detail ? `｜${s.detail}` : '')));
+    (s.files || []).forEach(f => { const d = document.createElement('div'); d.className = 'mute'; d.textContent = '下載網址：' + f; li.appendChild(d); });
+    u.appendChild(li); });
+  sec('資料來源', u);
+  const det = document.createElement('details'); const sm = document.createElement('summary'); sm.textContent = `原始數字（${n} 筆）`;
+  const wrapD = document.createElement('div'); wrapD.className = 'tbl'; const t = document.createElement('table');
+  const hr = t.insertRow(); [SPEC.x_name || '時間', ...SPEC.series.map(s => s.name + (SPEC.unit ? `（${SPEC.unit}）` : ''))].forEach(h => { const th = document.createElement('th'); th.textContent = h; hr.appendChild(th); });
+  SPEC.x.forEach((x, i) => { const r = t.insertRow(); r.insertCell().textContent = x; SPEC.series.forEach(s => { r.insertCell().textContent = s.values[i] == null ? '—' : fmt(s.values[i], SPEC.table_decimals); }); });
+  wrapD.appendChild(t); det.append(sm, wrapD); const s = document.createElement('section'); s.appendChild(det); box.appendChild(s);
+  document.getElementById('foot').textContent = `由「動態圖表 Skill」產生｜產生時間 ${SPEC.generated}`;
+}
+
+function setRatio(r) { ratio = r; document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r === r)); build(); P.play(); }
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => setRatio(b.dataset.r));
+document.getElementById('replay').onclick = () => P.play();
+document.getElementById('full').onclick = async () => { try { await stage.requestFullscreen(); } catch (e) {} P.play(); };
+document.getElementById('png').onclick = () => {
+  P.finish();
+  const R = RATIOS[ratio]; const data = new XMLSerializer().serializeToString(svg);
+  const img = new Image();
+  img.onload = () => { const c = document.createElement('canvas'); c.width = R.W; c.height = R.H; c.getContext('2d').drawImage(img, 0, 0);
+    c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${SPEC.file_stem}_${ratio.replace(':', 'x')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }, 'image/png'); };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(data);
+};
+document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r === ratio));
+info(); build();
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
+  build();
+  if (!EMBED) { if (SHOW_END) P.finish(); else P.play(); return; }
+  // 嵌入模式：捲到看得到才開始畫；點圖或按「重播」再畫一次；框變形狀就換比例
+  document.getElementById('mini').onclick = e => { e.stopPropagation(); P.play(); };
+  stage.onclick = () => P.play();
+  let seen = false;
+  new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && !seen) { seen = true; P.play(); } }), {threshold: 0.5}).observe(stage);
+  addEventListener('resize', () => { const r = fitRatio(); if (r !== ratio) { ratio = r; build(); if (seen) P.finish(); } });
+});
+</script>
+</body>
+</html>
