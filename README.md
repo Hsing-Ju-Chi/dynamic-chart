@@ -53,7 +53,7 @@
 | Google 簡報、Notion、Email | 下載 GIF；Google 簡報的影片只能從 YouTube 或雲端硬碟插入 |
 | Word、書面報告 | 下載圖片（PNG） |
 
-GIF 會一直重播；影片播一次就停在畫完的樣子。檔案都在你的瀏覽器裡產生，不會上傳到任何地方。
+GIF 會一直重播；影片播一次就停在畫完的樣子。存檔要幾秒鐘，期間請停在這個分頁。檔案都在你的瀏覽器裡產生，不會上傳到任何地方。
 
 ## 需要什麼
 
@@ -72,6 +72,7 @@ GIF 會一直重播；影片播一次就停在畫完的樣子。檔案都在你�
 | `scripts/dataset_info.py` | 用政府資料開放平臺公開的 API 查資料集的說明、欄位和下載網址 |
 | `scripts/fetch.py` | 下載檔案，並把網址和下載時間記進 `下載紀錄.json` |
 | `scripts/make_chart.py` | 把 `chart.json` 變成折線動畫 HTML；缺資料來源或下載時間就不產出 |
+| `scripts/preview.py` | 用電腦上的 Chrome 或 Edge 在背景截三種比例的預覽圖，讓 AI 自己檢查版面 |
 | `scripts/chart_template.html` | 畫線動畫的網頁模板（含存 PNG、GIF、MP4 的按鈕） |
 
 ## 授權

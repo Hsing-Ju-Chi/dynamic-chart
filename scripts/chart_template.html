@@ -459,7 +459,8 @@ async function makeMp4(progress) {
     frameAt(i / fps); await rasterize(cv);
     const vf = new VideoFrame(cv, {timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps)});
     enc.encode(vf, {keyFrame: i % (fps * 2) === 0}); vf.close();
-    while (enc.encodeQueueSize > 3) await new Promise(r => setTimeout(r, 4));
+    // 等編碼器消化（用編碼器自己的通知；分頁在背景時計時器可能被暫停）
+    while (enc.encodeQueueSize > 3) await new Promise(r => { enc.addEventListener('dequeue', r, {once: true}); setTimeout(r, 500); });
     progress((i + 1) / N);
   }
   await enc.flush(); enc.close();
@@ -512,6 +513,8 @@ info(); build();
 (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
   build();
   if (!EMBED) { if (SHOW_END) P.finish(); else P.play(); return; }
+  // 嵌入＋?end=1：直接顯示畫完的樣子（scripts/preview.py 截預覽圖用）
+  if (SHOW_END) { document.getElementById('mini').style.display = 'none'; P.finish(); return; }
   // 嵌入模式：捲到看得到才開始畫；點圖或按「重播」再畫一次；框變形狀就換比例
   document.getElementById('mini').onclick = e => { e.stopPropagation(); P.play(); };
   stage.onclick = () => P.play();
