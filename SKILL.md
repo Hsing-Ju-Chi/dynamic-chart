@@ -1,6 +1,6 @@
 ---
 name: dynamic-chart
-description: 動態圖表 Skill。使用者用一句白話說想查什麼趨勢（例：「這十年出生數掉多少」「來台旅客恢復了沒」「菜價哪個月最貴」），就自己找台灣政府開放資料或其他公開數據、下載原始檔、用程式計算，產出一頁會自己畫線的折線動畫 HTML（可切 16:9 簡報／9:16 直式／1:1，能下載 PNG），每個數字都附資料來源和下載時間。Use when the user wants to look up a trend from public or government open data, make a line chart or animated trend chart, find market or industry numbers for a proposal or report, or says 查趨勢、公開資料、政府資料、開放資料、data.gov.tw、折線圖、趨勢圖、動態圖表、會動的圖表、做報表、找數據、產業觀察、提案要引用數據.
+description: 動態圖表 Skill。使用者用一句白話說想查什麼趨勢（例：「這十年出生數掉多少」「來台旅客恢復了沒」「菜價哪個月最貴」），就自己找台灣政府開放資料或其他公開數據、下載原始檔、用程式計算，產出一頁會自己畫線的折線動畫 HTML（可切 16:9 簡報／9:16 直式／1:1，能存成 PNG、GIF、MP4 影片直接放進簡報），每個數字都附資料來源和下載時間。Claude Code、Codex 都能用。Use when the user wants to look up a trend from public or government open data, make a line chart or animated trend chart, find market or industry numbers for a proposal or report, or says 查趨勢、公開資料、政府資料、開放資料、data.gov.tw、折線圖、趨勢圖、動態圖表、會動的圖表、做報表、找數據、產業觀察、提案要引用數據、簡報用的動態圖、會動的 GIF、把圖表做成影片.
 ---
 
 # 動態圖表 Skill
@@ -16,7 +16,7 @@ description: 動態圖表 Skill。使用者用一句白話說想查什麼趨勢�
 ├── 資料/                原始檔（不改動）＋ 下載紀錄.json（網址、下載時間，fetch.py 自動寫）
 ├── 計算.py              從原始檔算出圖表數字的程式（可以重跑，不依賴 skill 的位置）
 ├── chart.json           圖表設定（欄位見 references/chart-spec.md）
-└── <標題>.html          成品：會畫線的折線動畫，單一檔案、離線可開
+└── <標題>.html          成品：會畫線的折線動畫，單一檔案、離線可開；頁面上的按鈕能存 PNG、GIF、MP4
 ```
 
 `<skill>` 指這份 SKILL.md 所在的資料夾；腳本都在 `<skill>/scripts/`，只用 Python 內建功能。
@@ -101,10 +101,18 @@ python3 <skill>/scripts/make_chart.py "動態圖表/<日期>_<題目>/chart.json
 2. 成品的完整路徑（HTML），以及資料夾位置。
 3. 用了哪份資料、涵蓋期間、下載時間。
 4. 解讀時要注意的一兩點。
-5. 怎麼用：頁面上可以切 16:9／9:16／1:1、按「下載圖片」放進簡報、按「全螢幕播放」再用螢幕錄影做成影片。
+5. 怎麼放進簡報：用瀏覽器打開 HTML，先選比例（16:9／9:16／1:1），再按對應的按鈕存檔。只放這張小表：
+
+| 要放到哪裡 | 按哪個按鈕 |
+| --- | --- |
+| PowerPoint 電腦版、Keynote、Canva、IG | 下載影片（MP4） |
+| PowerPoint 網頁版 | 下載影片（MP4）；網頁版的 GIF 不會動 |
+| Google 簡報、Notion、Email | 下載 GIF；Google 簡報的影片只能從 YouTube 或雲端硬碟插入 |
+| Word、書面報告 | 下載圖片（PNG） |
 
 ## 使用環境
 
-- 需要能**上網**又能**跑 Python** 的 AI 工具，例如 Claude Code。沒有 Python 時，先幫使用者裝好（Mac 可以用 `xcode-select --install` 或 python.org 安裝檔），或改用電腦上有的工具完成同樣的步驟。
+- 需要能**上網**又能**跑 Python** 的 AI 代理工具，Claude Code、Codex 都可以。沒有 Python 時，先幫使用者裝好（Mac 可以用 `xcode-select --install` 或 python.org 安裝檔），或改用電腦上有的工具完成同樣的步驟。
+- Codex 預設在沙盒裡跑，要連網下載時會停下來請使用者允許。下載失敗就跟使用者說「請按允許，讓我連網下載政府資料」，**不要改用記憶裡的數字或自己編資料**。
 - claude.ai 網頁版的程式執行環境只能連到套件下載站，連不到政府網站，下載那一步會失敗；遇到這種情況就直接跟使用者說，請他改用 Claude Code。
 - 如果遇到 https 憑證錯誤，`fetch.py` 會自動改用系統的 curl 重試。
