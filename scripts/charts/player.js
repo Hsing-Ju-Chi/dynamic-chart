@@ -12,8 +12,8 @@ if (EMBED) document.body.classList.add('embed');
 function size() { const b = cv.getBoundingClientRect(), k = clamp((b.width || SC.R.W) * Math.min(2, devicePixelRatio || 1) / SC.R.W, .25, 2), w = Math.round(SC.R.W * k), h = Math.round(SC.R.H * k); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
 function show(t) { T = t; const g = cv.getContext('2d'); g.setTransform(cv.width / SC.R.W, 0, 0, cv.height / SC.R.H, 0, 0); SC.draw(g, T); }
 function stop() { cancelAnimationFrame(raf); playing = false; }
-function step(now) {
-  if (!playing) return; T += Math.min(.1, (now - prev) / 1000); prev = now;
+function step() {      // 用自己的時鐘：內嵌頁面剛載入時，瀏覽器傳進來的影格時間不準，圖會卡在開頭
+  if (!playing) return; const now = performance.now(); T += clamp((now - prev) / 1000, 0, .1); prev = now;
   if (T < SC.total) show(T); else if (!LOOP) { show(SC.total); playing = false; if (EMBED && parent !== window) parent.postMessage('dynamic-chart:end', '*'); return; } else if (T > SC.total + 2.6) T = 0; else if (!held) { held = true; show(SC.total); T = SC.total + .01; }      // 重播模式：畫完停一下再從頭
   if (T < SC.total) held = false; raf = requestAnimationFrame(step);
 }
@@ -213,7 +213,7 @@ function info() {
 document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { ratio = b.dataset.r; build(); play(); });
 $('replay').onclick = play; $('mini').onclick = e => { e.stopPropagation(); play(); };
 $('full').onclick = async () => { try { await stage.requestFullscreen(); } catch (e) {} play(); };
-info();
+try { info(); } catch (e) { console.error('下方說明沒有完整顯示：', e); }      // 說明出錯不能連圖一起不見
 // 字型先載好再畫：canvas 上的字不會自己補畫
 (document.fonts ? Promise.race([Promise.all(['800 40px DCEb', '700 40px DCBd'].map(f => document.fonts.load(f, '0圖').catch(() => 0))), new Promise(r => setTimeout(r, 3000))]) : Promise.resolve()).then(() => {
   WID.clear(); build(); document.body.dataset.ready = '1';

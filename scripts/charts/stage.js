@@ -15,7 +15,7 @@ function drawNum(g, s, x, y, z, t) {
   numRuns(s).forEach((r, i) => {
     if (r.k === 'dot') { const u = prog(t, .2, .5), q = z * .113 * (u > 0 ? Math.max(0, outB(u, 2.6)) : 0), cx = x + z * .135, cy = y - z * .012; if (q > .3) { g.lineJoin = 'round'; if (r.c === ',') commaPath(g, cx, cy, q); else { g.beginPath(); g.arc(cx, cy, q, 0, 7); } g.fillStyle = ACC; g.fill(); g.strokeStyle = INK; g.lineWidth = Math.max(2.4, z * .019); g.stroke(); } x += z * .27; return; }
     x += r.gap * z; const fs = r.k === 'z' ? z * CJ : z, u = outC(prog(t, i * .035, i * .035 + .3)); g.font = font('Eb', fs); const w = g.measureText(r.c).width;
-    if (u > 0) { g.save(); g.beginPath(); g.rect(x - z * .06, y - z * .93, w + z * .12, z * 1.08); g.clip(); g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(r.c, x, y - (r.k === 'z' ? z * .03 : 0) + (1 - u) * z * 1.1); if (MISS.has(r.c)) { g.strokeStyle = INK; g.lineWidth = fs * .03; g.strokeText(r.c, x, y - z * .03 + (1 - u) * z * 1.1); } g.restore(); }
+    if (u > 0) { g.save(); if (u < 1) { g.beginPath(); g.rect(x - z * .06, y - z * .93, w + z * .12, z * 1.08); g.clip(); } g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(r.c, x, y - (r.k === 'z' ? z * .03 : 0) + (1 - u) * z * 1.1); if (MISS.has(r.c)) { g.strokeStyle = INK; g.lineWidth = fs * .03; g.strokeText(r.c, x, y - z * .03 + (1 - u) * z * 1.1); } g.restore(); }
     x += w - z * .013; });
 }
 // ---------- 版面：算出標題、大數字、說明、圖、來源各在哪裡 ----------
@@ -27,7 +27,7 @@ function layout(ratio) {
   const side = wideOnly ? numW(SPEC.number, zn) + 72 : 0, sW = tW - side;      // 寬版面：說明和收尾句放在大數字右邊，圖才有高度
   const zs = SPEC.subtitle ? fit(R.no, split ? 3 : 2, SPEC.subtitle, 'Bd', sW, R.no * .8) : 0, SL = SPEC.subtitle ? wrap(SPEC.subtitle, zs, 'Bd', sW) : [];
   const FL = wrap(SPEC.footer, R.ft, 'Bd', R.W - R.L - R.R), ec = SPEC.endcap ? wrap(SPEC.endcap, R.no * 1.04, 'Eb', sW - R.no * 1.8) : [];
-  const hT = TL.length * zt * 1.22, hN = zn * (1.06 + (/,/.test(SPEC.number) ? .13 : 0)) + zt * .12, hS = SL.length ? SL.length * zs * 1.36 + zs * .5 : 0, ze = R.no * 1.04, hE = ec.length ? ec.length * ze * 1.34 + ze * 1.5 : 0;
+  const hT = TL.length * zt * 1.22, hN = zn * (1.06 + (/[,gjpqy]/.test(SPEC.number) ? .13 : 0)) + zt * .12, hS = SL.length ? SL.length * zs * 1.36 + zs * .5 : 0, ze = R.no * 1.04, hE = ec.length ? ec.length * ze * 1.34 + ze * 1.5 : 0;
   // 來源那行：最底下
   const fb = R.bot || R.H - (ratio === '16:9' ? 52 : 44), fy = fb - (FL.length - 1) * R.ft * 1.4; O.foot = FL.map((s, i) => [s, tx, fy + i * R.ft * 1.4, R.ft]); const fTop = fy - R.ft * 1.1;
   let y = R.top || (ratio === '1:1' ? 60 : 84); if (split) y = clamp((fTop - (hT + hN + hS + hE)) * .42, 90, 400);

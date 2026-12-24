@@ -110,6 +110,8 @@ def main():
     z = now.strftime('%z')
     spec['generated'] = now.strftime('%Y-%m-%d %H:%M') + f'（UTC{z[:3]}:{z[3:]}）'
     for src in sources:  # 下載紀錄裡的時間帶秒數和時區，圖上只留到分鐘
+        if isinstance(src.get('files'), str):
+            src['files'] = [src['files']]
         src['downloaded'] = str(src['downloaded'])[:16].replace('T', ' ')
     dates = sorted(x['downloaded'][:10] for x in sources)
     shown = [x for x in sources if not x.get('check')] or sources  # 只拿來核對的來源不印在圖上，列在下方說明
