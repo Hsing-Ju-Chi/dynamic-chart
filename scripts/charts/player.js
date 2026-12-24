@@ -29,24 +29,19 @@ const GIF_SIZE = {'16:9': [960, 540], '9:16': [720, 1280], '1:1': [960, 960]};
 const tick = () => new Promise(r => setTimeout(r, 0));
 
 // GIF：取四格的顏色做 255 色調色盤；每一格只寫跟上一格不一樣的範圍，沒變的像素設成透明
+const Q6 = (r, g, b) => (r >> 2) << 12 | (g >> 2) << 6 | (b >> 2);
 function gifPalette(datas) {
-  const cnt = new Uint32Array(32768), sr = new Float64Array(32768), sg = new Float64Array(32768), sb = new Float64Array(32768);
-  for (const d of datas) for (let i = 0; i < d.length; i += 4) {
-    const k = (d[i] >> 3) << 10 | (d[i + 1] >> 3) << 5 | (d[i + 2] >> 3);
-    cnt[k]++; sr[k] += d[i]; sg[k] += d[i + 1]; sb[k] += d[i + 2];
-  }
-  const keys = [...cnt.keys()].filter(k => cnt[k]).sort((a, b) => cnt[b] - cnt[a]).slice(0, 255);
-  const pal = new Uint8Array(768);
-  keys.forEach((k, j) => { pal[j * 3] = Math.round(sr[k] / cnt[k]); pal[j * 3 + 1] = Math.round(sg[k] / cnt[k]); pal[j * 3 + 2] = Math.round(sb[k] / cnt[k]); });
-  const lut = new Uint8Array(32768);
-  for (let k = 0; k < 32768; k++) {
-    const r = ((k >> 10) << 3) + 4, g = (((k >> 5) & 31) << 3) + 4, b = ((k & 31) << 3) + 4;
-    let best = 0, bd = 1e9;
-    for (let j = 0; j < keys.length; j++) { const dr = r - pal[j * 3], dg = g - pal[j * 3 + 1], db = b - pal[j * 3 + 2];
-      const dd = dr * dr * 2 + dg * dg * 4 + db * db * 3; if (dd < bd) { bd = dd; best = j; } }
-    lut[k] = best;
-  }
-  return {pal, lut};
+  const M = 262144, cnt = new Uint32Array(M), sum = [0, 1, 2].map(() => new Float64Array(M));
+  for (const d of datas) for (let i = 0; i < d.length; i += 4) { const k = Q6(d[i], d[i + 1], d[i + 2]); cnt[k]++; for (let c = 0; c < 3; c++) sum[c][k] += d[i + c]; }
+  const all = []; for (let k = 0; k < M; k++) if (cnt[k]) all.push(k); all.sort((a, b) => cnt[b] - cnt[a]);
+  const rgb = k => sum.map(q => q[k] / cnt[k]), dist = (a, b) => (a[0] - b[0]) ** 2 * 2 + (a[1] - b[1]) ** 2 * 4 + (a[2] - b[2]) ** 2 * 3, P = [], used = new Set();
+  // 先挑彼此夠不一樣的顏色（少見的重點色才不會被擠掉），剩下的位置補最常見的
+  for (const k of all.slice(0, 6000)) { if (P.length >= 170) break; const c = rgb(k); if (P.every(p => dist(p, c) > 420)) { P.push(c); used.add(k); } }
+  for (const k of all) { if (P.length >= 255) break; if (!used.has(k)) P.push(rgb(k)); }
+  const pal = new Uint8Array(768); P.forEach((c, j) => c.forEach((v, i) => { pal[j * 3 + i] = Math.round(v); }));
+  // 用到才算：每一種顏色第一次出現時找最近的調色盤顏色
+  const lut = new Int16Array(M).fill(-1), near = (r, g, b) => { let best = 0, bd = 1e9; for (let j = 0; j < P.length; j++) { const dr = r - pal[j * 3], dg = g - pal[j * 3 + 1], db = b - pal[j * 3 + 2], q = dr * dr * 2 + dg * dg * 4 + db * db * 3; if (q < bd) { bd = q; best = j; } } return best; };
+  return {pal, pick: (r, g, b) => { const k = Q6(r, g, b); return lut[k] < 0 ? (lut[k] = near((r & 252) + 2, (g & 252) + 2, (b & 252) + 2)) : lut[k]; }};
 }
 function gifLzw(ix) {
   let out = new Uint8Array(65536), p = 0;
@@ -71,7 +66,7 @@ async function makeGif(progress) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d', {willReadFrequently: true});
   const grab = async s => { g.setTransform(k, 0, 0, k, 0, 0); SC.draw(g, s, {flat: true}); await tick(); return g.getImageData(0, 0, W, H).data; };
-  const {pal, lut} = gifPalette([await grab(0), await grab(end * .4), await grab(end * .7), await grab(end)]);
+  const {pal, pick} = gifPalette([await grab(0), await grab(end * .4), await grab(end * .7), await grab(end)]);
   const parts = [], bytes = a => parts.push(Uint8Array.from(a)), u16 = v => [v & 255, (v >> 8) & 255];
   bytes([...'GIF89a'].map(c => c.charCodeAt(0)).concat(u16(W), u16(H), [0xF7, 0, 0])); parts.push(pal);
   bytes([0x21, 0xFF, 0x0B, ...[...'NETSCAPE2.0'].map(c => c.charCodeAt(0)), 3, 1, 0, 0, 0]); // 一直重播
@@ -86,7 +81,7 @@ async function makeGif(progress) {
   };
   for (let f = 0; f < N; f++) {
     const d = await grab(f / fps), ix = new Uint8Array(W * H);
-    for (let q = 0, i = 0; q < ix.length; q++, i += 4) ix[q] = lut[(d[i] >> 3) << 10 | (d[i + 1] >> 3) << 5 | (d[i + 2] >> 3)];
+    for (let q = 0, i = 0; q < ix.length; q++, i += 4) ix[q] = pick(d[i], d[i + 1], d[i + 2]);
     const delay = Math.round((f + 1) * 100 / fps) - Math.round(f * 100 / fps);
     let x0 = 0, y0 = 0, x1 = W - 1, y1 = H - 1;
     if (prev) { x0 = W; y0 = H; x1 = -1; y1 = -1;

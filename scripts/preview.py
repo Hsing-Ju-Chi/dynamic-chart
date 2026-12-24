@@ -78,7 +78,9 @@ def main():
     finally:
         shutil.rmtree(profile, ignore_errors=True)
     if ok < len(SIZES):
-        print('有截圖沒成功。可能是這個環境不讓程式開瀏覽器：請使用者允許，或請他自己用瀏覽器打開 HTML（網址後面加 ?end=1）檢查。')
+        print('有截圖沒成功。可能是這個環境不讓程式開瀏覽器：請使用者允許，或請他自己用瀏覽器打開這三個網址檢查：')
+        for r in ('16:9', '9:16', '1:1'):
+            print('  ', html.as_uri() + '?end=1&ratio=' + r)
         return 1
     print('三張都截好了，請打開來看：重點有塗上顏色、標題和大數字連起來唸得通、字沒有疊在一起或貼到邊、名稱沒有小到看不清楚。')
     return 0

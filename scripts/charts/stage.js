@@ -1,8 +1,9 @@
 // 舞台：方格紙、標題、大數字、來源、黃球，以及「第 T 秒畫什麼」的播放器。
 // 三種比例各自排版（不是縮小），文字和圖都畫在同一張 canvas 上。
+// 9:16 避開短影音 App 的介面：上下留白，圖的右邊只畫到 ax1（右側是按讚、留言按鈕）
 const RATIOS = {
   '16:9': { W: 1920, H: 1080, L: 112, R: 112, ti: 54, nu: 184, no: 36, ft: 27, ls: 38, lw: 3, ball: 26, grid: 120 },
-  '9:16': { W: 1080, H: 1920, L: 104, R: 96, ti: 48, nu: 156, no: 35, ft: 28, ls: 38, lw: 3, ball: 25, grid: 120, top: 250, bot: 1530 },
+  '9:16': { W: 1080, H: 1920, L: 104, R: 96, ti: 48, nu: 156, no: 35, ft: 28, ls: 38, lw: 3, ball: 25, grid: 120, top: 250, bot: 1530, ax1: 940 },
   '1:1': { W: 1080, H: 1080, L: 76, R: 76, ti: 43, nu: 128, no: 31, ft: 26, ls: 35, lw: 3, ball: 22, grid: 108 },
 };
 // ---------- 大數字：小數點和千分位是黃球踩過留下的黃點 ----------
@@ -36,7 +37,7 @@ function layout(ratio) {
   else { O.sub = SL.map((s, i) => [s, tx, y + zs * 1.3 + i * zs * 1.36, zs]); y += hS; }
   // 收尾句：左右分開的版面放說明下面；上下排的放圖和來源中間
   if (!side) { const ey = split ? y + ze * 1.2 : fTop - hE + ze * .7; O.end = ec.map((s, i) => [s, tx, ey + ze * .9 + i * ze * 1.34, ze]); }
-  const A = split ? { x0: 880, x1: R.W - 84, y0: 70, y1: fTop - 34 } : { x0: ratio === '16:9' ? R.L : R.L - 14, x1: R.W - (ratio === '16:9' ? R.R : R.R - 14), y0: y + R.ls * 1.0, y1: fTop - (side ? 0 : hE) - R.ls * .55 };
+  const A = split ? { x0: 880, x1: R.W - 84, y0: 70, y1: fTop - 34 } : { x0: ratio === '16:9' ? R.L : R.L - 14, x1: R.ax1 || R.W - (ratio === '16:9' ? R.R : R.R - 14), y0: y + R.ls * 1.0, y1: fTop - (side ? 0 : hE) - R.ls * .55 };
   A.ls = R.ls; A.R = R.ball; A.w = A.x1 - A.x0; A.h = A.y1 - A.y0; A.ratio = ratio; O.A = A; return O;
 }
 // ---------- 方格紙 ----------

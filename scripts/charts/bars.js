@@ -4,11 +4,12 @@
 CHART.bars = A => {
   const rows = SPEC.rows, n = rows.length, hk = SPEC.focus, b0 = SPEC.base == null ? 0 : SPEC.base, df = rows.map(r => r[1] - b0), ls = A.ls, R = A.R, up = Math.max(0, ...df), dn = Math.max(0, ...df.map(v => -v));
   const pitch = Math.min((A.w - 44) / n, 236), w = Math.min(pitch * .76, 168), dx = Math.min(36, w * .3), dy = -dx * .76, X0 = A.x0 + (A.w - pitch * n - dx) / 2 + (pitch - w) / 2, X = k => X0 + k * pitch;
-  // 名稱：先縮字，再換行
-  const nm = dn && up ? w + dx * .5 - 12 : pitch - 14, nameL = z => rows.map(r => wrap(String(r[0]), z, 'Eb', nm)), tooWide = z => nameL(z).some((l, k) => l.length > 2 || (l.length > 1 && (l.some(s => s.length < 2) || !/[^\x00-\x7F]/.test(rows[k][0]))) || l.some(s => tw(s, z) > nm + 4));
+  // 名稱：先縮字，再換行；年份排得太擠就寫成 '16
+  const yr = rows.every(r => /^(19|20)\d\d$/.test(r[0])) && tw('2026', ls * .74) > pitch - 14, nameOf = r => yr ? "'" + String(r[0]).slice(2) : String(r[0]);
+  const nm = dn && up ? w + dx * .5 - 12 : pitch - 14, nameL = z => rows.map(r => wrap(nameOf(r), z, 'Eb', nm)), tooWide = z => nameL(z).some((l, k) => l.length > 2 || (l.length > 1 && (l.some(s => s.length < 2) || !/[^\x00-\x7F]/.test(rows[k][0]))) || l.some(s => tw(s, z) > nm + 4));
   let nz = ls * .92; while (nz > ls * .6 && tooWide(nz)) nz -= 1;
   const NL = nameL(nz), nl = Math.max(...NL.map(q => q.length)), pill = NL[hk].length === 1 && pillW(NL[hk][0], nz) / 2 + Math.max(...[hk - 1, hk + 1].filter(k => NL[k] && (df[k] >= 0) === (df[hk] >= 0)).flatMap(k => NL[k].map(s => tw(s, nz) / 2)), 0) + 12 < pitch, nh = nl * nz * 1.12 + (pill ? nz * .5 : 0);
-  const vals = rows.map(r => SPEC.fmtv(r[1])); vm = w + dx * .5 - 14; let vz = ls * .9; while (vz > ls * .68 && vals.some(v => tw(v, vz) > vm)) vz -= 1; const allV = vals.every(v => tw(v, vz) <= vm); if (!allV) vz = ls * .9;
+  const vals = rows.map(r => SPEC.fmtv(r[1])); const vm = w + dx * .5 - 14; let vz = ls * .9; while (vz > ls * .68 && vals.some(v => tw(v, vz) > vm)) vz -= 1; const allV = vals.every(v => tw(v, vz) <= vm); if (!allV) vz = ls * .9;
   // 往上和往下用同一把尺；名稱站在柱子的另一邊，兩邊的空間可以共用
   const cap = SPEC.base_label ? ls * 1.5 : 0, focusUp = df[hk] >= 0, aT = up ? vz * 1.5 - dy + (focusUp ? R * 2 + 8 : 0) : 0, nT = dn ? nh + 16 - dy + (!focusUp ? R * 2 + 6 : 0) : 0, aB = dn ? vz * 1.6 : 0, nB = up ? nh + 26 : 0, H = A.h - cap;
   const above = s => Math.max(up * s + aT, nT, R * 2 + 26), tot = s => above(s) + Math.max(dn * s + aB, nB);

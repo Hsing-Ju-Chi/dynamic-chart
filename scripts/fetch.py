@@ -10,6 +10,9 @@
     fetch(url, '資料/xxx.csv')                 # 回傳存檔路徑；失敗會丟出例外
     text = read_text('資料/xxx.csv')           # 自動試 UTF-8／Big5，政府 CSV 常是 Big5
 
+使用者自己給的檔案也走這支：網址的位置改放檔案路徑，會原樣複製進去並記下收到的時間
+    python3 fetch.py ~/Downloads/銷售紀錄.xlsx 資料/銷售紀錄.xlsx
+
 規則：
 - 下載紀錄預設寫在路徑上最近的「資料」資料夾裡（資料/下載紀錄.json）；找不到就寫在檔案旁邊。
 - 失敗會重試 3 次；遇到 429（太頻繁）會等久一點再試。
@@ -91,6 +94,17 @@ def fetch(url, out, post=None, headers=None, log=None, timeout=90, min_bytes=1, 
 
     有 curl 就先用 curl（實測有些政府網站用 Python 內建連線會卡很久，curl 很快），失敗再改用 Python 內建。
     """
+    src = os.path.abspath(os.path.expanduser(str(url)))
+    if not str(url).lower().startswith(('http://', 'https://')):  # 使用者自己的檔案
+        if not os.path.isfile(src):
+            raise RuntimeError(f'不是網址，也找不到這個檔案：{url}')
+        os.makedirs(os.path.dirname(os.path.abspath(out)) or '.', exist_ok=True)
+        if src != os.path.abspath(out):
+            shutil.copyfile(src, out)
+        with open(out, 'rb') as f:
+            body = f.read()
+        _record(log or _log_path(out), {'own': True, 'file': os.path.abspath(out), 'name': os.path.basename(out), 'bytes': len(body), 'sha256': hashlib.sha256(body).hexdigest()[:16], 'downloaded_at': _now(), 'via': 'copy'})
+        return out
     hdr = {'User-Agent': UA, 'Accept': '*/*'}
     hdr.update(headers or {})
     data = None

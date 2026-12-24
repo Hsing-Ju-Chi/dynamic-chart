@@ -10,10 +10,10 @@ CHART.wheel = A => {
   const DROP = SPIN[1], base = C[1] - rad[hk] - R * .94, before = t => C[1] - surf(Math.min(t, DROP - .02)) - R * .94, name = i => dt[i] ? `${dt[i].getUTCMonth() + 1}/${dt[i].getUTCDate()}` : String(D0[i][0]);
   const hub = (R0 - 16 * S) * 1.62, HS = (() => { let z = 78 * S; const w = Math.max(...D0.map((_, i) => name(i).length)), s = D0.map((_, i) => name(i)).find(q => q.length === w); while (z > 20 && tw(s, z) > hub) z -= 1; return z; })();
   // 月份標在輪子外圈，跟著輪子轉
-  const mon = []; dt.forEach((d, i) => { if (d && d.getUTCDate() === 15) mon.push([i, d.getUTCMonth() + 1 + ' 月']); }); const MS = ls * .8, p92 = [...rad].sort((a, b) => a - b)[Math.floor(n * .92)], MR = p92 + 34 * S + MS * .8;
+  const mon = []; dt.forEach((d, i) => { if (d && d.getUTCDate() === 15) mon.push([i, d.getUTCMonth() + 1 + ' 月']); }); const MS = ls * .8, p92 = [...rad].sort((a, b) => a - b)[Math.floor(n * .92)], MR = p92 + 40 * S + MS * .8;
   return {
     D: 2.2, numAt: 1.12, dur: 4,
-    labels: t => { const p = phase(t), a = prog(t, SPIN[1] + .05, SPIN[1] + .4), i = clamp(Math.round(p), 0, n - 1); return [{ text: name(t > SPIN[1] ? hk : i), cls: 'e', size: HS, halo: 0, x: C[0], y: C[1], ay: .5 }, ...mon.filter(q => Math.abs(wrapD(q[0] - p)) > 7).map(([j, s]) => { const th = FX(wrapD(j - p)) - Math.PI / 2; return { text: s, cls: 'g', size: MS, x: C[0] + EX[0] * .5 + MR * Math.cos(th), y: C[1] + EX[1] * .5 + MR * Math.sin(th), ay: .5, a }; })]; },
+    labels: t => { const p = phase(t), a = prog(t, SPIN[1] + .05, SPIN[1] + .4), i = clamp(Math.round(p), 0, n - 1); return [{ text: name(t > SPIN[1] ? hk : i), cls: 'e', size: HS, halo: 0, x: C[0], y: C[1], ay: .5 }, ...mon.filter(q => Math.abs(wrapD(q[0] - p)) > 7).map(([j, s]) => { const th = FX(wrapD(j - p)) - Math.PI / 2; return { text: s, cls: 'g', size: MS, x: C[0] + EX[0] * .7 + MR * Math.cos(th), y: C[1] + EX[1] * .5 + MR * Math.sin(th), ay: .5, a }; })]; },
     draw(g, t) {
       const p = phase(t); g.lineJoin = 'round'; softShadow(g, C[0] + 20 * S, C[1] + p92 * .97, p92 * .95, 60 * S, .22);
       const ord = D0.map((_, i) => [wrapD(i - p), i]).sort((a, b) => a[0] - b[0]), pts = ord.map(([x, i]) => { const a0 = FX(Math.max(-n / 2, x - .5)) - Math.PI / 2, a1 = FX(Math.min(n / 2, x + .5)) - Math.PI / 2, r = rad[i]; return [C[0] + r * Math.cos(a0), C[1] + r * Math.sin(a0), C[0] + r * Math.cos(a1), C[1] + r * Math.sin(a1), a0, a1, i]; });

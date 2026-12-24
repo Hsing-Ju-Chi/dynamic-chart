@@ -101,6 +101,7 @@ GIF 會一直重播；影片播一次就停在畫完的樣子。存檔要幾秒�
 | `examples/` | 九種圖各一份真資料的設定檔，可以直接產圖 |
 | `scripts/dataset_info.py` | 用政府資料開放平臺公開的 API 查資料集的說明、欄位和下載網址 |
 | `scripts/fetch.py` | 下載檔案，並把網址和下載時間記進 `下載紀錄.json` |
+| `scripts/read_xlsx.py` | 讀使用者自己的 Excel |
 | `scripts/make_chart.py`、`chart_types.py` | 檢查資料適不適合這種圖，再把 `chart.json` 變成 HTML；缺資料來源或下載時間就不產出 |
 | `scripts/charts/` | 九種圖的畫法，加上共用的引擎、版面和存檔程式 |
 | `scripts/font_subset.py`、`assets/fonts/` | 把圖上用到的字抽成小字型包進 HTML |

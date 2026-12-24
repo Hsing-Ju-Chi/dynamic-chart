@@ -121,6 +121,8 @@ const WORDS = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter
 function words(s) {
   const o = []; for (const m of s.match(/[A-Za-z0-9.,%+\-−\/:×$#@&_~'’]+|\s+|[^A-Za-z0-9.,%+\-−\/:×$#@&_~'’\s]+/gu) || []) { if (WORDS && isCJK(m[0])) for (const w of WORDS.segment(m)) o.push(w.segment); else if (isCJK(m[0])) o.push(...m); else o.push(m); }
   const r = []; for (const w of o) { const p = r[r.length - 1], q = p && p.trimEnd(); if (p && ('，。、；：！？）」』》〉,.;:!?)%｜'.includes(w[0]) || '（「『《〈('.includes(q[q.length - 1]) || (/[0-9]$/.test(q) && w.length < 3 && isCJK(w[0])) || (/^\s+$/.test(w)) || (/[0-9]\s$/.test(p) && w.length < 3 && isCJK(w[0])))) r[r.length - 1] += w; else r.push(w); }
+  // 括號裡的短句不拆開，例如（單位：萬人）
+  for (let i = 0; i < r.length; i++) { const k = r.findIndex((w, j) => j >= i && w.includes('）')); if (r[i].includes('（') && !r[i].includes('）') && k > i && r.slice(i, k + 1).join('').length <= 14) r.splice(i, k - i + 1, r.slice(i, k + 1).join('')); }
   return r;
 }
 function breakLines(str, size, w, maxW) {

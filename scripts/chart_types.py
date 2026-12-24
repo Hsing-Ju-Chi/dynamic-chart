@@ -46,6 +46,12 @@ def show(v):
     return f'{v:,.10f}'.rstrip('0').rstrip('.') if v != int(v) else f'{int(v):,}'
 
 
+def per_text(per, unit):
+    """0.02 萬輛 → 200 輛"""
+    big = {'億': 10 ** 8, '萬': 10 ** 4, '千': 1000}.get(unit[:1])
+    return f'{show(round(per * big, 6))} {unit[1:]}' if big and per < 1 and unit[1:] else f'{show(per)} {unit}'.strip()
+
+
 def pairs(spec, key='rows'):
     """[[名稱, 值], …] → 檢查過的清單"""
     out = []
@@ -136,7 +142,7 @@ def beads(s):
         raise Bad(f'per＝{per} 會有 {tot / per:,.0f} 顆珠子，跑不動；不填 per 讓程式自己算')
     s['rows'], s['per'] = rows, per
     s['focus'] = find([r[0] for r in rows], s.get('focus'), '名稱', argmax(vals))
-    s['legend'] = f'一顆珠子＝{show(per)} {s.get("unit") or "個"}'
+    s['legend'] = f'一顆珠子＝{per_text(per, s.get("unit") or "個")}'
     s['table'] = {'head': [s.get('x_name') or '名稱', s.get('unit') or '數量'], 'rows': rows}
     return vals
 
@@ -198,12 +204,12 @@ def swarm(s):
     s['legend'] = f'一顆珠子＝一{s["unit"]}' + (f'，{s["size_note"]}' if big and s.get('size_note') else '')
     if big and not s.get('size_note'):
         warns.append('珠子有大小，但沒說大小代表什麼；加 "size_note": "越大家數越多"')
-    s['table'] = {'head': ['項目', '倍數' if scale == 'ratio' else '數值'] + ([s.get('size_name') or '大小'] if big else []), 'rows': sorted(items, key=lambda r: -r[1])}
+    s['table'] = {'head': [s.get('x_name') or '項目', '倍數' if scale == 'ratio' else '數值'] + ([s.get('size_name') or '大小'] if big else []), 'rows': sorted(items, key=lambda r: -r[1])}
     return vals
 
 
 def track(s):
-    rows = pairs(s)
+    rows, s['_raw'] = pairs(s), s.get('rows') or []
     vals = [r[1] for r in rows]
     if errs:
         return vals
@@ -223,7 +229,10 @@ def track(s):
     long_ = [r[0] for r in rows if len(r[0]) > 6]
     if long_:
         warns.append(f'名稱太長，字會變小（6 個字以內最好看）：{"、".join(long_)}')
-    s['table'] = {'head': ['名稱', '倍數'], 'rows': s['rows']}
+    raw = {str(r[0]): list(r[2:]) for r in s.pop('_raw')}      # 第三欄起是原本的數字，只放在下方的表
+    names = [str(n) for n in s.get('raw_names') or []]
+    s['table'] = {'head': [s.get('x_name') or '名稱', '倍數'] + names, 'rows': [r + raw[r[0]][:len(names)] for r in s['rows']]}
+    s['rows'] = [r[:2] for r in s['rows']]
     return vals
 
 
@@ -251,8 +260,8 @@ def seesaw(s):
         raise Bad('icon 只能是 person（人）、box（箱子，適合錢、貨、件數）、ball（珠子，什麼都可以）')
     for side, x in zip(('left', 'right'), v):
         s[side] = {'name': str(s[side]['name']), 'value': x, 'text': str(s[side].get('text') or f'{show(x)} {unit}'.strip())}
-    s['legend'] = {'person': '一個人', 'box': '一箱', 'ball': '一顆珠子'}[s['icon']] + f'＝{show(per)} {unit}'.rstrip()
-    s['table'] = {'head': ['名稱', unit or '數值'], 'rows': [[s[x]['name'], s[x]['value']] for x in ('left', 'right')]}
+    s['legend'] = {'person': '一個人', 'box': '一箱', 'ball': '一顆珠子'}[s['icon']] + '＝' + per_text(per, unit)
+    s['table'] = {'head': [s.get('x_name') or '名稱', unit or '數值'], 'rows': [[s[x]['name'], s[x]['value']] for x in ('left', 'right')]}
     return v
 
 
@@ -276,7 +285,10 @@ def wheel(s):
     else:
         warns.append('日期不是 2026-07-11 這種格式：週末不會標深色、月份不會出現')
     if med and .75 < vals[k] / med < 1.25:
-        warns.append(f'重點那天（{names[k]}）跟中位數只差 {abs(vals[k] / med - 1) * 100:.0f}%，輪子轉上來看不出缺口或凸起；換一個更特別的日子，或改用 line（立體折線）')
+        warns.append(f'重點那天（{names[k]}）跟中位數只差 {abs(vals[k] / med - 1) * 100:.0f}%，輪子轉上來看不出缺口或凸起；換一個更特別的日子，或改用 swarm（珠子開球，一天一顆）')
+    rank = sorted(vals, reverse=vals[k] >= med)
+    if vals[k] == rank[0] and rank[0] and abs(rank[1] / rank[0] - 1) < .03:
+        warns.append(f'重點那天是第一名，但跟第二名只差 {abs(rank[1] / rank[0] - 1) * 100:.1f}%；在 endcap 寫出來，不要讓人以為它遙遙領先')
     s['table'] = {'head': ['日期', s.get('unit') or '數值'], 'rows': days}
     return vals
 

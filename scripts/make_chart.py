@@ -28,7 +28,7 @@ from chart_types import ALIAS, CHECK, NAMES, Bad, errs, warns
 HERE = os.path.dirname(os.path.abspath(__file__))
 RATIOS = ('16:9', '9:16', '1:1')
 # 程式自己會寫到圖上的字（數值、刻度、日期）
-JS_TEXT = '0123456789.,%+−-×/：｜（）　 倍月日年＝' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+JS_TEXT = '0123456789.,%+−-×/：｜（）　 倍月日年＝' + "'" + 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 
 
 def read(*path):
@@ -112,7 +112,13 @@ def main():
     for src in sources:  # 下載紀錄裡的時間帶秒數和時區，圖上只留到分鐘
         src['downloaded'] = str(src['downloaded'])[:16].replace('T', ' ')
     dates = sorted(x['downloaded'][:10] for x in sources)
-    spec['footer'] = spec.get('footer') or f'資料：{"、".join(dict.fromkeys(str(x["name"]) for x in sources))}｜{"整理" if all(x.get("own") for x in sources) else "下載"} {dates[0] if dates[0] == dates[-1] else dates[0] + "～" + dates[-1]}'
+    shown = [x for x in sources if not x.get('check')] or sources  # 只拿來核對的來源不印在圖上，列在下方說明
+    orgs = {}
+    for x in shown:  # 同一個機關只印一次：台灣電力公司 供需資訊、備轉容量率
+        org, _, data = str(x['name']).partition(' ')
+        orgs.setdefault(org, []).append(data)
+    names = '、'.join(dict.fromkeys((org + ' ' + '、'.join(dict.fromkeys(d for d in ds if d))).strip() for org, ds in orgs.items()))
+    spec['footer'] = spec.get('footer') or f'資料：{names}｜{"整理" if all(x.get("own") for x in sources) else "下載"} {dates[0] if dates[0] == dates[-1] else dates[0] + "～" + dates[-1]}'
     # 檔名：chart.json 有 file 就用它；沒有就用標題，把 %、逗號這類在網址和指令裡麻煩的符號換成底線
     stem = re.sub(r'[\\/:*?"<>|%#&,，、。：；！？（）()\[\]{}\'“”‘’\s]+', '_', spec['title'] + spec['number']).strip('_')[:40] or 'chart'
     if spec.get('file'):

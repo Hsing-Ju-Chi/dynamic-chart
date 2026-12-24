@@ -12,7 +12,7 @@ CHART.track = A => {
     D: 2.4, numAt: .7, dur: 3.4, ballK: Math.min(1, rs / 17),
     draw(g, t) {
       const v = V(t), c = v(n * LANE / 2, LEN * .5, 0); softShadow(g, c[0], c[1] + 40 * s, A.w * .55, A.w * .36, .12);
-      const a0 = prog(t, -.2, .05), dash = [10, 9]; seg(g, v(-LANE * .9, U, 0), v(n * LANE + 14, U, 0), INK, LW, dash); lay(g, v, -LANE * .46, U - 16, 0, SPEC.base, FS * .78, { w: 'Bd', color: G6, ax: 1 });
+      const a0 = prog(t, -.2, .05), dash = [10, 9]; seg(g, v(-LANE * .9, U, 0), v(n * LANE + 14, U, 0), INK, LW, dash); lay(g, v, -LANE * .46, U - 16, 0, SPEC.base, FS * .9, { w: 'Bd', color: G6, ax: 1 });
       const dim = prog(t, .9, 1.3);
       for (let i = 0; i < n; i++) { const L = len(t, i), hi = i === 0, o = hi ? prog(t, 0, .1) : 0, C = { front: mix('#FFFFFF', K1.base, o), side: mix('#D6D6D1', K1.side, o), top: mix('#FBFBF9', K1.base, o) }, ln = hi ? INK : mix(INK, '#7E7E79', dim * .7), x = i * LANE;
         poly(g, [v(x + 10, -4, 0), v(x + WD + 16, -4, 0), v(x + WD + 16, L + 4, 0), v(x + 10, L + 4, 0)].map(p => [p[0] + 4, p[1] + 12 * s]), 'rgba(20,20,20,.07)');
