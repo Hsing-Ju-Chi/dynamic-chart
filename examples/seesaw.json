@@ -1,0 +1,17 @@
+{
+  "type": "seesaw",
+  "file": "travel.html",
+  "title": "2025 年，台灣人出國的人次是來台旅客的",
+  "number": "2.2倍",
+  "subtitle": "2025 年全年，一個人代表 50 萬人次",
+  "endcap": "2015 年的差距只有 1.3 倍",
+  "unit": "萬人次",
+  "left": {"name": "出國", "value": 1894.4, "text": "1,894 萬人次"},
+  "right": {"name": "來台", "value": 857.5, "text": "857 萬人次"},
+  "icon": "person",
+  "per": 50,
+  "facts": ["2015 年：出國 13,182,976 人次、來台 10,439,785 人次（1.26 倍）", "2019 年：出國 17,101,335 人次、來台 11,864,105 人次（1.44 倍）", "2024 年：出國 16,849,683 人次、來台 7,857,686 人次（2.14 倍）", "2025 年：出國 18,944,436 人次、來台 8,574,547 人次（2.21 倍）"],
+  "method": ["出國用「歷年國人出國人次」的合計，來台用「歷年來台旅客」的總計", "兩個數字相除"],
+  "caveats": ["算的是人次，同一個人出國三次就算三次", "來台旅客包含華僑，也包含商務、探親，不全是觀光"],
+  "sources": [{"name": "交通部觀光署 觀光統計", "url": "https://stat.taiwan.net.tw/", "downloaded": "2026-12-24 14:55", "files": ["https://stat.taiwan.net.tw/data/opendata/17", "https://stat.taiwan.net.tw/data/opendata/1", "https://stat.taiwan.net.tw/data/opendata/12"]}]
+}

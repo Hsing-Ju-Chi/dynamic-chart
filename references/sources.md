@@ -50,6 +50,8 @@
 | 類流感就診人次（每週） | 疾管署「健保門診及急診就診人次統計」CSV：`https://od.cdc.gov.tw/eic/NHI_Influenza_like_illness.csv` | UTF-8；欄位 年、週、就診類別、類流感健保就診人次 |
 | 全國每月出生人數 | data.gov.tw 14233（內政部統計處）的**備註網址**：`https://statis.moi.gov.tw/micst/webMain.aspx?sys=220&kind=21&type=1&funid=c0120101&cycle=41&outmode=12&utf=1&compmode=0&outkind=3&fldspc=0,7,&codspc0=0,2,3,2,6,1,9,1,12,1,15,16,&rdm=eqrNnoet&ym=8301&ymt=11510` | 備註原文的 `aspx?` 後面多一個空格要刪；ym／ymt 是民國年月（8301＝1994/01），最新只到查詢日往前約兩個月；表名寫「出生人數(登記日期)」，是登記月份不是出生月份；平臺「下載網址」的預設檔只有一小段 |
 | 各行業營業家數（每月，約 1,600 種小行業：夾娃娃機店、服裝零售…） | 財政部統計資料庫，GET：`https://web02.mof.gov.tw/njswww/webMain.aspx?sys=220&kind=21&type=6&cycle=41&outmode=12&compmode=00&outkind=1&fldlst=1&utf=1&funid=i0515&ym=11200&ymt=11510&codlst0=1111…`；`codlst0` 是 1,700 個 1（選全部行業，用 `"1"*1700` 產生） | funid 分段：i0513＝2013～2017、i0514＝2018～2022、i0515＝2023 起，要拉長就分段抓再接；ym／ymt 是民國年月（11200＝整個 112 年）；表頭格式「總計/家數/ 9324-14夾娃娃機店」，用行業代號找欄位；每段第一列是全年，月資料要挑有「月」的列；算的是**稅籍登記家數**，不是實際開著的店 |
+| 出國人次（每年） | 交通部觀光署 `https://stat.taiwan.net.tw/data/opendata/17`（1984 年起，合計、男女）、`/1`（按目的地） | CSV，欄位跟來台的 `/9` 很像，**17 才是國民出國、9 是來台**，下載後對一下數字 |
+| 颱風警報期間 | 中央氣象署颱風資料庫：POST `https://rdc28.cwa.gov.tw/TDB/public/warning_typhoon_list/get_warning_typhoon`，內容 `year=2026`，要帶標頭 `X-Requested-With: XMLHttpRequest` 和 `Referer: https://rdc28.cwa.gov.tw/TDB/public/warning_typhoon_list/` | JSON，每個颱風的海上警報起訖時間；用 `fetch.py --post` 和 `--header` |
 | 來台旅客（每年） | 交通部觀光署 `https://stat.taiwan.net.tw/data/opendata/12`（總計、外籍、華僑）、`/11`（國籍）、`/7`（居住地）；data.gov.tw 7322、15453 | CSV，數字有千分位逗號，`-` 是沒有資料；只有年表，月資料沒有開放下載 |
 | 中油 92 汽油歷史油價 | `https://vipmbr.cpc.com.tw/mbwebs/showhistoryprice_oil.aspx` | 整頁 HTML 表格，要自己解析 |
 

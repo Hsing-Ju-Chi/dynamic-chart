@@ -1,214 +1,143 @@
 #!/usr/bin/env python3
-"""把 chart.json 變成一頁「會自己畫線」的折線動畫 HTML（單一檔案、離線可開）。
+"""把 chart.json 變成一頁會動的立體圖表 HTML（單一檔案、離線可開）。
 
 用法：
     python3 make_chart.py chart.json            # 輸出到 chart.json 同資料夾；檔名用 chart.json 的 file，沒有就用標題
     python3 make_chart.py chart.json 輸出.html
 
-chart.json 的欄位見 references/chart-spec.md。這支程式會先檢查：
-  - 每條線的數值筆數要跟 x 一樣多
+圖的種類寫在 chart.json 的 type：
+    calendar 方塊月曆   beads 落珠成山   ridge 紙山脊   swarm 珠子開球   track 立體跑道
+    seesaw 翹翹板       wheel 日輪       bars 立體長條  line 立體折線
+怎麼挑見 references/pick-chart.md，欄位見 references/chart-spec.md。
+
+這支程式會先檢查：
+  - 資料的形狀和筆數，這種圖畫不畫得好看；畫不好就說原因、建議改用哪一種（chart_types.py）
   - 至少一個資料來源，而且每個來源都要有網址和下載時間
-有缺就停下來、印出原因，不會產出沒有來源的圖。
-只用 Python 內建功能，不用另外安裝套件。
+有缺就停下來、印出原因，不會產出沒有來源的圖。只用 Python 內建功能，不用另外安裝套件。
 """
 import datetime as dt
+import html as htmllib
 import json
-import math
 import os
 import re
 import sys
 
+import font_subset
+from chart_types import ALIAS, CHECK, NAMES, Bad, errs, warns
+
 HERE = os.path.dirname(os.path.abspath(__file__))
-TEMPLATE = os.path.join(HERE, 'chart_template.html')
 RATIOS = ('16:9', '9:16', '1:1')
+# 程式自己會寫到圖上的字（數值、刻度、日期）
+JS_TEXT = '0123456789.,%+−-×/：｜（）　 倍月日年＝' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 
 
-def nice_ticks(lo, hi, count=5):
-    span = hi - lo
-    if span <= 0:
-        span = abs(hi) or 1.0
-        lo, hi = lo - span / 2, hi + span / 2
-        span = hi - lo
-    raw = span / count
-    mag = 10 ** math.floor(math.log10(raw))
-    step = mag * 10
-    for m in (1, 2, 2.5, 5, 10):
-        if span / (m * mag) <= count:
-            step = m * mag
-            break
-    t0 = math.floor(lo / step + 1e-9) * step
-    t1 = math.ceil(hi / step - 1e-9) * step
-    ticks, v = [], t0
-    while v <= t1 + step * 1e-6:
-        ticks.append(round(v, 10))
-        v += step
-    return t0, t1, ticks, step
+def read(*path):
+    with open(os.path.join(HERE, *path), encoding='utf-8') as f:
+        return f.read()
 
 
-def decimals_of(step):
-    s = f'{step:.10f}'.rstrip('0').rstrip('.')
-    return len(s.split('.')[1]) if '.' in s else 0
+def check_common(spec):
+    """每一種圖都要有的：標題、大數字、來源、比例、顏色"""
+    spec['title'] = str(spec.get('title') or '').strip()
+    if not spec['title']:
+        errs.append('缺 title（大數字上面那句話，跟大數字連起來是一句結論，例如「高麗菜 9 月批發價，是全年平均的」）')
+    hl = spec.get('highlight')
+    hl = hl[0] if isinstance(hl, list) and hl else hl
+    spec['number'] = str(spec.get('number') or (hl if hl and re.search(r'\d', str(hl)) else '')).strip()
+    if not spec['number']:
+        errs.append('缺 number（畫面上最大的那個數字，例如「1.75倍」「1,330件」），要跟計算.py 算出來的一樣')
+    if len(spec['number']) > 9:
+        warns.append(f'number「{spec["number"]}」有 {len(spec["number"])} 個字，會縮得很小；7 個字以內最好看（大數字用萬、億）')
+    sources = spec.get('sources') or []
+    if not sources:
+        errs.append('缺 sources：每張圖至少要有一個資料來源（name、url、downloaded）')
+    for k, src in enumerate(sources):
+        if not str(src.get('name') or '').strip():
+            errs.append(f'sources[{k}] 缺 name（資料集或機關名稱）')
+        if not src.get('own') and not re.match(r'^https?://', str(src.get('url') or '')):
+            errs.append(f'sources[{k}] 缺 url 或不是網址（使用者自己給的檔案沒有網址，改寫 "own": true）')
+        if not re.match(r'^\d{4}-\d{2}-\d{2}', str(src.get('downloaded') or '')):
+            errs.append(f'sources[{k}] 缺 downloaded（下載時間，格式 2026-12-02 16:40，照 資料/下載紀錄.json 抄；使用者自己給的檔案就寫收到的時間）')
+    if spec.setdefault('ratio', '16:9') not in RATIOS:
+        errs.append(f'ratio 只能是 {", ".join(RATIOS)}')
+    spec['color'], spec['color2'] = spec.get('color') or '#EAEB38', spec.get('color2') or '#116AF8'
+    for k in ('color', 'color2'):
+        if not re.match(r'^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$', str(spec[k])):
+            errs.append(f'{k} 要寫成色碼，例如 "#EAEB38"')
+    return sources
 
 
 def main():
     if len(sys.argv) < 2:
-        sys.exit('用法：python3 make_chart.py chart.json [輸出.html]')
+        sys.exit(__doc__)
     spec_path = os.path.abspath(sys.argv[1])
     with open(spec_path, encoding='utf-8') as f:
-        spec = json.load(f)
-    errs, warns = [], []
+        spec = json.loads(f.read().replace('・', '‧'))  # 字型裡沒有「・」，換成長得一樣的「‧」
 
-    title = str(spec.get('title') or '').strip()
-    if not title:
-        errs.append('缺 title（標題要是一句結論，例如「高麗菜每年 9 月批發價，至少是全年最低點的 3 倍」）')
-    x = spec.get('x') or []
-    if not isinstance(x, list) or len(x) < 2:
-        errs.append('x 至少要有 2 個時間點')
-    x = [str(v) for v in x]
-    n = len(x)
-
-    series = spec.get('series') or []
-    if not series:
-        errs.append('缺 series（至少一條線）')
-    allv = []
-    for j, s in enumerate(series):
-        vals = s.get('values') or []
-        if len(vals) != n:
-            errs.append(f'series[{j}]「{s.get("name", "")}」有 {len(vals)} 筆，但 x 有 {n} 筆')
-            continue
-        clean = []
-        for i, v in enumerate(vals):
-            if v is None:
-                clean.append(None)
-                continue
-            try:
-                fv = float(v)
-            except (TypeError, ValueError):
-                errs.append(f'series[{j}] 第 {i} 筆不是數字：{v!r}')
-                fv = None
-            if fv is not None and not math.isfinite(fv):
-                errs.append(f'series[{j}] 第 {i} 筆不是有限數字：{v!r}')
-                fv = None
-            clean.append(fv)
-        if all(v is None for v in clean):
-            errs.append(f'series[{j}] 全部是空值')
-        s['values'] = clean
-        s['name'] = str(s.get('name') or f'第 {j + 1} 條線')
-        allv += [v for v in clean if v is not None]
-
-    sources = spec.get('sources') or []
-    if not sources:
-        errs.append('缺 sources：每張圖至少要有一個資料來源（name、url、downloaded）')
-    for k, s in enumerate(sources):
-        if not str(s.get('name') or '').strip():
-            errs.append(f'sources[{k}] 缺 name（資料集或機關名稱）')
-        if not re.match(r'^https?://', str(s.get('url') or '')):
-            errs.append(f'sources[{k}] 缺 url 或不是網址')
-        if not re.match(r'^\d{4}-\d{2}-\d{2}', str(s.get('downloaded') or '')):
-            errs.append(f'sources[{k}] 缺 downloaded（下載時間，格式 2026-12-02 16:40，照 資料/下載紀錄.json 抄）')
-
-    ratio = spec.get('ratio') or '16:9'
-    if ratio not in RATIOS:
-        errs.append(f'ratio 只能是 {", ".join(RATIOS)}')
-
+    kind = str(spec.get('type') or ('line' if spec.get('series') else '')).strip()
+    kind = ALIAS.get(kind, kind)
+    if kind not in NAMES:
+        sys.exit('✗ 沒有產出：type 要是下面其中一種\n' + '\n'.join(f'  {k}  {v}' for k, v in NAMES.items()) + '\n怎麼挑見 references/pick-chart.md')
+    spec['type'], vals = kind, []
+    sources = check_common(spec)
+    try:
+        vals = CHECK[kind](spec)
+    except Bad as e:
+        errs.append(str(e))
+    except (TypeError, KeyError, IndexError, AttributeError) as e:
+        errs.append(f'{NAMES[kind]}的資料格式不對（{e.__class__.__name__}: {e}），照 references/chart-spec.md 的範例寫')
     if errs:
         print('✗ 沒有產出，請先修正 chart.json：')
         for e in errs:
             print('  -', e)
         sys.exit(1)
 
-    # 標記點（dots／notes）可以用 i（第幾筆，從 0 起算）或 at（x 的文字）指定
-    def resolve(items, kind):
-        out = []
-        for it in items or []:
-            it = dict(it)
-            it['series'] = int(it.get('series', 0))
-            if 'at' in it and 'i' not in it:
-                if str(it['at']) not in x:
-                    warns.append(f'{kind} 的 at「{it["at"]}」不在 x 裡，略過')
-                    continue
-                it['i'] = x.index(str(it['at']))
-            i = it.get('i')
-            if not isinstance(i, int) or not (0 <= i < n) or it['series'] >= len(series) or series[it['series']]['values'][i] is None:
-                warns.append(f'{kind} {it} 位置不對或那一點沒有數值，略過')
-                continue
-            out.append(it)
-        return out
-
-    spec['dots'] = resolve(spec.get('dots'), 'dots')
-    spec['notes'] = resolve(spec.get('notes'), 'notes')
-
-    hl = spec.get('highlight') or []
-    if isinstance(hl, str):
-        hl = [hl]
-    for h in hl:
-        if h not in title:
-            warns.append(f'highlight「{h}」不在標題裡，不會畫螢光筆')
-    spec['highlight'] = [h for h in hl if h in title]
-
-    # Y 軸範圍
-    yc = spec.get('y') or {}
-    vmin, vmax = min(allv), max(allv)
-    zero = yc.get('zero')
-    if zero is None:
-        zero = vmin >= 0 and vmin <= 0.5 * vmax
-    lo = yc.get('min')
-    hi = yc.get('max')
-    span = (vmax - vmin) or abs(vmax) or 1
-    if lo is None:
-        lo = 0 if zero and vmin >= 0 else vmin - 0.06 * span
-    if hi is None:
-        hi = vmax + 0.06 * span
-    t0, t1, ticks, step = nice_ticks(float(lo), float(hi), int(yc.get('count', 5)))
-    if yc.get('min') is not None:
-        t0 = float(yc['min'])
-    if yc.get('max') is not None:
-        t1 = float(yc['max'])
-    if yc.get('ticks'):
-        ticks = [float(v) for v in yc['ticks']]
-    else:
-        ticks = [v for v in ticks if t0 - 1e-9 <= v <= t1 + 1e-9]
-    spec['y'] = {'min': t0, 'max': t1, 'ticks': ticks, 'tick_decimals': int(yc.get('tick_decimals', decimals_of(step)))}
-
     if spec.get('decimals') is None:
-        spec['decimals'] = 0 if all(abs(v - round(v)) < 1e-9 for v in allv) or vmax >= 1000 else 1
-    spec.setdefault('table_decimals', spec['decimals'])
-    spec['duration'] = float(spec.get('duration') or 6)
-    spec['ratio'] = ratio
-    spec['title'] = title
-    for key in ('caveats', 'facts', 'method'):
-        v = spec.get(key)
-        if isinstance(v, str):
-            spec[key] = [v]
-    if not spec.get('caveats'):
+        spec['decimals'] = 0 if all(v == int(v) for v in vals) or max(abs(v) for v in vals) >= 1000 else 1
+    # 一顆珠子代表多少、單位是什麼：一定要寫在圖上，沒寫就自動補在說明後面
+    sub, unit = str(spec.get('subtitle') or '').strip().rstrip('。'), str(spec.get('unit') or '')
+    if spec.get('legend') and not re.search(r'一(顆|個人|箱)', sub):
+        sub = (sub + '。' if sub else '') + spec['legend']
+    if kind in ('bars', 'calendar', 'ridge') and unit and unit not in sub + spec['number'] + spec['title'] + str(spec.get('base_label') or ''):
+        sub = f'{sub}（單位：{unit}）' if sub else f'單位：{unit}'
+    spec['subtitle'] = sub
+    for key in ('caveats', 'facts', 'method', 'notes', 'dots'):
+        spec[key] = [spec[key]] if isinstance(spec.get(key), str) else spec.get(key) or []
+    if not spec['caveats']:
         warns.append('沒有 caveats（解讀時要注意）：口徑、未過完的期間、不能推論的事，至少寫一條')
 
     now = dt.datetime.now().astimezone()
-    spec['generated'] = now.strftime('%Y-%m-%d %H:%M') + f'（UTC{now.strftime("%z")[:3]}:{now.strftime("%z")[3:]}）'
+    z = now.strftime('%z')
+    spec['generated'] = now.strftime('%Y-%m-%d %H:%M') + f'（UTC{z[:3]}:{z[3:]}）'
     for src in sources:  # 下載紀錄裡的時間帶秒數和時區，圖上只留到分鐘
-        src['downloaded'] = str(src['downloaded'])[:16]
-    names = '、'.join(dict.fromkeys(str(s['name']) for s in sources))
-    dates = sorted(str(s['downloaded'])[:10] for s in sources)
-    when = dates[0] if dates[0] == dates[-1] else f'{dates[0]}～{dates[-1]}'
-    spec['footer'] = spec.get('footer') or f'資料：{names}｜下載 {when}'
+        src['downloaded'] = str(src['downloaded'])[:16].replace('T', ' ')
+    dates = sorted(x['downloaded'][:10] for x in sources)
+    spec['footer'] = spec.get('footer') or f'資料：{"、".join(dict.fromkeys(str(x["name"]) for x in sources))}｜{"整理" if all(x.get("own") for x in sources) else "下載"} {dates[0] if dates[0] == dates[-1] else dates[0] + "～" + dates[-1]}'
     # 檔名：chart.json 有 file 就用它；沒有就用標題，把 %、逗號這類在網址和指令裡麻煩的符號換成底線
-    stem = re.sub(r'[\\/:*?"<>|%#&,，、。：；！？（）()\[\]{}\'“”‘’\s]+', '_', title).strip('_')[:40] or 'chart'
+    stem = re.sub(r'[\\/:*?"<>|%#&,，、。：；！？（）()\[\]{}\'“”‘’\s]+', '_', spec['title'] + spec['number']).strip('_')[:40] or 'chart'
     if spec.get('file'):
         stem = os.path.splitext(os.path.basename(str(spec['file'])))[0]
     spec['file_stem'] = stem
 
+    # 圖上會出現的字 → 抽成小字型塞進 HTML（下方說明用系統字型，不用抽）
+    skip = ('caveats', 'facts', 'method', 'sources', 'table', 'items', 'days', 'generated', 'file', 'file_stem')
+    drawn = json.dumps({k: v for k, v in spec.items() if k not in skip}, ensure_ascii=False)
+    fonts, miss = font_subset.css(drawn + JS_TEXT + ''.join(d[0] for d in spec.get('days') or []))
+    spec['font_missing'] = miss.strip()
+    if spec['font_missing']:
+        warns.append(f'字型裡沒有這幾個字，會用電腦內建的字型代替：{spec["font_missing"]}')
+
     out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(spec_path), stem + '.html')
-    page_title = title.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
-    payload = json.dumps(spec, ensure_ascii=False).replace('</', '<\\/')
-    with open(TEMPLATE, encoding='utf-8') as f:
-        html = f.read()
-    html = html.replace('__PAGE_TITLE__', page_title).replace('/*__SPEC__*/null', payload)
+    page = read('chart_template.html').replace('__PAGE_TITLE__', htmllib.escape(f'{spec["title"]} {spec["number"]}', quote=True)).replace('/*__COLOR__*/', spec['color'])
+    js = '\n'.join(read('charts', name + '.js') for name in ('engine', 'stage', kind, 'player'))
+    payload = json.dumps(spec, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
+    page = page.replace('/*__FONTS__*/', fonts).replace('/*__JS__*/', js).replace('/*__SPEC__*/null', payload)
     with open(out, 'w', encoding='utf-8') as f:
-        f.write(html)
+        f.write(page)
     for w in warns:
         print('⚠️', w)
     print('✓ 已產出', os.path.abspath(out))
-    print(f'  {n} 個時間點、{len(series)} 條線；Y 軸 {t0:g}～{t1:g}；來源 {len(sources)} 個')
+    print(f'  {NAMES[kind]}（{kind}）；圖上連起來讀：「{spec["title"]} {spec["number"]}」；來源 {len(sources)} 個；{len(page.encode()) // 1024} KB')
 
 
 if __name__ == '__main__':
