@@ -1,4 +1,4 @@
-// 舞台：方格紙、標題、大數字、來源、黃球，以及「第 T 秒畫什麼」的播放器。
+// 舞台：方格紙、標題、大數字、來源、重點球，以及「第 T 秒畫什麼」的播放器。
 // 三種比例各自排版（不是縮小），文字和圖都畫在同一張 canvas 上。
 // 9:16 避開短影音 App 的介面：上下留白，圖的右邊只畫到 ax1（右側是按讚、留言按鈕）
 const RATIOS = {
@@ -6,7 +6,7 @@ const RATIOS = {
   '9:16': { W: 1080, H: 1920, L: 104, R: 96, ti: 48, nu: 156, no: 35, ft: 28, ls: 38, lw: 3, ball: 25, grid: 120, top: 250, bot: 1530, ax1: 940 },
   '1:1': { W: 1080, H: 1080, L: 76, R: 76, ti: 43, nu: 128, no: 31, ft: 26, ls: 35, lw: 3, ball: 22, grid: 108 },
 };
-// ---------- 大數字：小數點和千分位是黃球踩過留下的黃點 ----------
+// ---------- 大數字：小數點和千分位是球踩過留下的圓點 ----------
 function numRuns(s) { let pk = null; const o = []; for (const c of String(s)) { if (c === ' ') { continue; } const k = c === '.' || c === ',' ? 'dot' : isCJK(c) ? 'z' : 'l'; o.push({ c, k, gap: pk && k !== 'dot' && pk !== 'dot' && pk !== k ? .055 : 0 }); pk = k; } return o; }
 function numW(s, z) { let x = 0; for (const r of numRuns(s)) { if (r.k === 'dot') { x += z * .27; continue; } MC.font = font('Eb', r.k === 'z' ? z * CJ : z); x += r.gap * z + MC.measureText(r.c).width - z * .013; } return x; }
 function commaPath(g, x, y, r) { const a = -10 * Math.PI / 180, b = 95 * Math.PI / 180, k = r / 25, P = (px, py) => [x + px * k, y + py * k], A = [x + r * Math.cos(a), y + r * Math.sin(a)], B = [x + r * Math.cos(b), y + r * Math.sin(b)];
@@ -70,7 +70,7 @@ function makeScene(ratio) {
   }
   return { R, A, O, M, draw, total, hit: HIT, dur };
 }
-// 黃球：虛線軌跡、殘影圈、落地漣漪、球（速度快會拉長、落地會壓扁）
+// 重點球：虛線軌跡、殘影圈、落地漣漪、球（速度快會拉長、落地會壓扁）
 function drawBall(g, T, at, rz, hit, b0) {
   if (T <= .01) return; const P = at(T), tr = []; for (let i = 0; i <= 34; i++) tr.push(at(Math.max(0, T - i * .022))); g.save();
   g.lineCap = 'round'; g.setLineDash([.1, 13]); g.lineWidth = 4 * rz / 25; g.strokeStyle = 'rgba(154,154,150,.75)'; g.beginPath(); tr.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); g.setLineDash([]);

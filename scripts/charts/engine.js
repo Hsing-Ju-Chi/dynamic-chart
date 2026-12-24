@@ -1,6 +1,6 @@
 // 共用引擎：緩動、平行投影、立體方塊、珠子、柔影、文字。
 // 每一張圖都是「第 t 秒長什麼樣」的純函式，可以指定任何一秒（匯出影片就是一格一格問它）。
-// t＝黃球撞到這張圖之後的秒數，負的＝還沒撞到。
+// t＝重點球撞到這張圖之後的秒數，負的＝還沒撞到。
 const INK = '#141414', G6 = '#5F5F5F', G9 = '#8E8E89';
 const cl = x => Math.min(1, Math.max(0, x)), lerp = (a, b, x) => a + (b - a) * x, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const prog = (t, a, b) => cl((t - a) / Math.max(1e-4, b - a));
@@ -14,7 +14,7 @@ function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; 
 const hex = s => { s = s.replace('#', ''); if (s.length === 3) s = [...s].map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(s.slice(i, i + 2), 16)); };
 function mix(a, b, x) { const A = hex(a), B = hex(b); return '#' + A.map((v, i) => Math.round(lerp(v, B[i], cl(x))).toString(16).padStart(2, '0')).join(''); }
 const lum = c => { const [r, g, b] = hex(c); return (r * .299 + g * .587 + b * .114) / 255; };
-// 重點色：chart.json 的 color（預設黃）。亮面、側面、球的陰影都從它推出來
+// 重點色：chart.json 的 color（預設綠）。亮面、側面、球的陰影都從它推出來
 const ACC = SPEC.color, ACC2 = SPEC.color2, tones = c => ({ base: c, top: mix(c, '#FFFFFF', .22), side: mix(c, INK, .09), deep: mix(c, INK, .2), on: lum(c) > .52 ? INK : '#FFFFFF' });
 const K1 = tones(ACC), K2 = tones(ACC2);
 const FACE = { front: '#FFFFFF', top: '#F6F6F2', side: '#D6D6D1' };

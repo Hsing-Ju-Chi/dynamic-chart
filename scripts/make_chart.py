@@ -60,10 +60,10 @@ def check_common(spec):
             errs.append(f'sources[{k}] 缺 downloaded（下載時間，格式 2026-12-02 16:40，照 資料/下載紀錄.json 抄；使用者自己給的檔案就寫收到的時間）')
     if spec.setdefault('ratio', '16:9') not in RATIOS:
         errs.append(f'ratio 只能是 {", ".join(RATIOS)}')
-    spec['color'], spec['color2'] = spec.get('color') or '#EAEB38', spec.get('color2') or '#116AF8'
+    spec['color'], spec['color2'] = spec.get('color') or '#54B9A5', spec.get('color2') or '#F19D39'
     for k in ('color', 'color2'):
         if not re.match(r'^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$', str(spec[k])):
-            errs.append(f'{k} 要寫成色碼，例如 "#EAEB38"')
+            errs.append(f'{k} 要寫成色碼，例如 "#54B9A5"')
     return sources
 
 

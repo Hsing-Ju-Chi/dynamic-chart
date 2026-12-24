@@ -1,4 +1,4 @@
-// 珠子開球：一顆珠子＝一個項目，球像撞球開球把它們撞散，再照數值排成一群（黑＝中線左邊、白＝右邊）；黃球就是重點項目。
+// 珠子開球：一顆珠子＝一個項目，球像撞球開球把它們撞散，再照數值排成一群（黑＝中線左邊、白＝右邊）；重點球就是重點項目。
 // items:[[名稱,值,大小?]…]（不含重點項目）、ball:{name,value}、scale:'ratio'（倍數，中線＝1 倍）或 'diff'（增減、百分比，中線＝center）
 CHART.swarm = A => {
   const ratio = SPEC.scale === 'ratio', L = v => ratio ? Math.log2(v) : v - SPEC.center, ls = A.ls, R = A.R, it0 = SPEC.items.map(q => ({ v: L(q[1]), z: q[2] || 0 })), bl = L(SPEC.ball.value);
